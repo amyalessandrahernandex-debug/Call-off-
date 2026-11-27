@@ -1,0 +1,483 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MISSION ONE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#080d13;color:#eef3f8;font-family:Arial,sans-serif}
+button{border:1px solid #71869a;background:#26394b;color:white;padding:12px 18px;border-radius:4px;font-weight:bold;letter-spacing:1px;cursor:pointer}
+button:hover{background:#405a70}
+#world{position:fixed;inset:0}
+#world canvas{display:block}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#26394b 0%,#101a25 60%,#080d13 100%);z-index:10;padding:18px}
+.panel{width:min(560px,96vw);max-height:94vh;overflow:auto;background:#101b27ed;border:1px solid #52697e;padding:25px;text-align:center;box-shadow:0 20px 80px #000b}
+.eyebrow{font-size:10px;letter-spacing:4px;color:#91a8bd}
+h1{font-size:clamp(26px,5vw,43px);letter-spacing:4px;margin:12px 0}
+h2{letter-spacing:2px}
+p{line-height:1.6;color:#c4d0dc}
+.small{font-size:11px;color:#9bafc2;letter-spacing:2px}
+#tagArea{height:225px;display:grid;place-items:center;perspective:900px;touch-action:none}
+#tag{width:150px;height:190px;position:relative;transform-style:preserve-3d;cursor:grab}
+.face{position:absolute;inset:0;backface-visibility:hidden;border:3px solid #aab4bb;border-radius:12px;background:linear-gradient(130deg,#edf0f1,#7e8991 45%,#d9dddf);color:#1a242c;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 20px #fff9,0 12px 30px #0008;font-weight:900}
+.face:before{content:"";position:absolute;top:13px;width:18px;height:18px;border:3px solid #67727a;border-radius:50%}
+.face strong{font-size:22px;margin-top:25px}
+.face small{font-size:9px;letter-spacing:3px}
+.back{transform:rotateY(180deg) translateZ(3px)}
+.front{transform:translateZ(3px)}
+#hud{display:none;position:fixed;top:14px;left:14px;right:14px;justify-content:space-between;align-items:start;pointer-events:none;text-shadow:0 2px 5px #000;font-size:12px;letter-spacing:1px;gap:10px}
+.hudbox{background:#101b27bb;border:1px solid #718397;padding:10px 12px}
+#objective{display:none;position:fixed;top:72px;left:50%;transform:translateX(-50%);padding:12px 20px;background:#101b27dd;border:1px solid #718397;text-align:center;width:min(430px,90vw);font-size:12px;line-height:1.5}
+#crosshair{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:18px;height:18px;border:1px solid #dce8ef;border-radius:50%;pointer-events:none;opacity:.7}
+#crosshair:after{content:"";position:absolute;left:7px;top:7px;width:3px;height:3px;background:white;border-radius:50%}
+#hint{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#101b27c9;border:1px solid #52697e;padding:9px 15px;font-size:11px;text-align:center;max-width:90vw}
+#mobile{display:none;position:fixed;bottom:15px;left:12px;right:12px;justify-content:space-between;align-items:end;pointer-events:none}
+.pad{display:grid;grid-template-columns:45px 45px 45px;gap:4px;pointer-events:auto}
+.pad button,.action{width:45px;height:45px;padding:0;background:#182a3bdc}
+.up{grid-column:2}.left{grid-column:1}.down{grid-column:2}.right{grid-column:3}
+.actions{display:flex;gap:7px;pointer-events:auto}
+#notice{position:fixed;top:44%;left:50%;transform:translate(-50%,-50%);font-size:12px;letter-spacing:2px;text-shadow:0 2px 8px black;pointer-events:none;text-align:center}
+#end{display:none;z-index:12}
+#end .panel{max-width:500px}
+#code{font-size:42px;letter-spacing:10px;color:white;margin:20px}
+#progressbar{height:4px;background:#344557;margin-top:9px}
+#progressfill{height:4px;background:#b4c7d7;width:0%}
+@media(hover:none),(pointer:coarse){
+ #mobile{display:flex}
+ #hint{bottom:115px}
+}
+</style>
+</head>
+<body>
+<div id="world"></div>
+
+<div class="overlay" id="intro">
+ <div class="panel">
+  <div class="eyebrow">SPECIAL OPERATIONS • ARCHIVE 1</div>
+  <h1>OPERATION 11·11</h1>
+  <p>IDENTIFICACIÓN DE CADETE</p>
+  <div class="small">ARRASTRA LA PLACA PARA GIRARLA 360°</div>
+  <div id="tagArea">
+   <div id="tag">
+    <div class="face front"><small>IDENTIFICACIÓN</small><strong>CADETE 7</strong></div>
+    <div class="face back"><small>FECHA</small><strong>11/11</strong></div>
+   </div>
+  </div>
+  <p class="small">UNA NUEVA OPERACIÓN ESTÁ POR COMENZAR</p>
+  <button id="start">INICIAR CAMPAÑA</button>
+ </div>
+</div>
+
+<div id="hud">
+ <div class="hudbox"><span id="mission">MISIÓN 01</span><div id="progressbar"><div id="progressfill"></div></div></div>
+ <div class="hudbox" id="objectiveShort">OBJETIVO ACTUAL</div>
+ <div class="hudbox">CADETE 7</div>
+</div>
+<div id="objective"></div>
+<div id="crosshair"></div>
+<div id="notice"></div>
+<div id="hint">WASD: MOVERSE · RATÓN: MIRAR · F: PULSO · E: INTERACTUAR</div>
+
+<div id="mobile">
+ <div class="pad">
+  <button class="up" data-key="w">▲</button>
+  <button class="left" data-key="a">◀</button>
+  <button class="down" data-key="s">▼</button>
+  <button class="right" data-key="d">▶</button>
+ </div>
+ <div class="actions">
+  <button class="action" id="jump">SALTO</button>
+  <button class="action" id="pulse">PULSO</button>
+  <button class="action" id="use">USAR</button>
+ </div>
+</div>
+
+<div class="overlay" id="end">
+ <div class="panel">
+  <div class="eyebrow">OPERATION 11·11 • CAMPAÑA</div>
+  <h1 id="endTitle">MISIÓN COMPLETADA</h1>
+  <p id="endText"></p>
+  <div id="endCode" style="display:none">
+   <div class="small">CÓDIGO DE CANJE</div>
+   <div id="code">2925</div>
+   <p>Guarda este código. Podrás canejarlo por un secreto en la futura versión de este juego.</p>
+  </div>
+  <div class="eyebrow">NUEVAS MISIONES • NUEVOS SECRETOS</div>
+  <h2>PRÓXIMAMENTE</h2>
+  <p class="small">MICHELLE — TO BE CONTINUED</p>
+  <button id="continue">CONTINUAR</button>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+if(!window.THREE){$("intro").innerHTML='<div class="panel"><h1>OPERATION 11·11</h1><p>No se pudo cargar el motor 3D. Comprueba tu conexión a internet y recarga la página.</p></div>';return;}
+
+let tagRotation=0,dragging=false,lastX=0,seenBack=false;
+const tag=$("tag");
+$("tagArea").addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;$("tagArea").setPointerCapture(e.pointerId)});
+$("tagArea").addEventListener("pointermove",e=>{
+ if(!dragging)return;
+ const dx=e.clientX-lastX;lastX=e.clientX;tagRotation+=dx;
+ tag.style.transform=`rotateY(${tagRotation}deg)`;
+ if(Math.abs(tagRotation%360)>100)seenBack=true;
+});
+$("tagArea").addEventListener("pointerup",()=>dragging=false);
+$("tagArea").addEventListener("pointercancel",()=>dragging=false);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8799a5);
+scene.fog=new THREE.Fog(0x8799a5,28,100);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,180);
+camera.position.set(0,1.7,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+renderer.outputEncoding=THREE.sRGBEncoding;
+$("world").appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xcbd9e4,0x39443b,1.8));
+const sun=new THREE.DirectionalLight(0xffedcf,2);
+sun.position.set(-15,25,10);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+
+const mats={};
+function material(color,roughness=0.9){
+ const key=color+"-"+roughness;
+ return mats[key]||(mats[key]=new THREE.MeshStandardMaterial({color,roughness}));
+}
+let colliders=[],entities=[],pickups=[],clues=[],decor=[];
+const player={x:0,z:8,y:0,vy:0};
+let yaw=0,pitch=0,keys={},mission=0,progress=0,energy=8,active=false,locked=false;
+let lastPulse=0,noticeTimer=0,door=null,doorOpen=false,exitReady=false;
+
+function box(x,y,z,w,h,d,color,solid=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ if(solid)colliders.push({x,z,rx:w/2,rz:d/2});
+ return m;
+}
+function sphere(x,y,z,r,color){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material(color));
+ m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m;
+}
+function ground(color){
+ const g=new THREE.Mesh(new THREE.PlaneGeometry(140,140),material(color));
+ g.rotation.x=-Math.PI/2;g.receiveShadow=true;scene.add(g);
+}
+function building(x,z,w,h,d,color){
+ box(x,h/2,z,w,h,d,color,true);
+ box(x,h+.08,z,w+.2,.16,d+.2,0x252f36,false);
+ for(let i=-1;i<=1;i++)box(x+i*w/4,h*.58,z-d/2-.02,.8,1,.08,0x202a31,false);
+}
+function tree(x,z){
+ const trunk=box(x,1.5,z,.45,3,.45,0x514536,false);
+ const crown=sphere(x,3.7,z,1.7,0x38513d);
+ crown.scale.set(1,1.15,1);
+}
+function rock(x,z,size=1){
+ const r=new THREE.Mesh(new THREE.DodecahedronGeometry(size,0),material(0x68675d));
+ r.position.set(x,size*.55,z);r.rotation.set(.3,.7,.2);r.castShadow=true;scene.add(r);
+}
+function createEnemy(x,z){
+ const group=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.9,4,8),material(0x586b60));
+ body.position.y=1.05;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),material(0x9ba38b));
+ head.position.y=1.85;group.add(head);
+ const glow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),new THREE.MeshBasicMaterial({color:0xa9d8c5}));
+ glow.position.set(0,1.9,.28);group.add(glow);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.055,6,18),new THREE.MeshBasicMaterial({color:0x91b8a5}));
+ ring.position.y=1;group.add(ring);
+ group.position.set(x,0,z);scene.add(group);
+ entities.push({mesh:group,x,z,active:true,phase:Math.random()*6});
+}
+function createTarget(x,z){
+ const group=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(.45,.6,1.4,8),material(0x8d9b9e));
+ base.position.y=1;group.add(base);
+ const top=new THREE.Mesh(new THREE.SphereGeometry(.35,10,8),material(0xc3c9c5));
+ top.position.y=1.95;group.add(top);
+ group.position.set(x,0,z);scene.add(group);
+ entities.push({mesh:group,x,z,active:true,training:true});
+}
+function pickup(x,z,type){
+ const color=type==="energy"?0x7ec4c8:0xe4ca85;
+ const mesh=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.28}));
+ mesh.position.set(x,1,z);scene.add(mesh);pickups.push({mesh,type});
+}
+function clue(x,z){
+ const mesh=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshStandardMaterial({color:0xe8c979,emissive:0x77521b,emissiveIntensity:.5}));
+ mesh.position.set(x,1,z);scene.add(mesh);clues.push(mesh);
+}
+function clearScene(){
+ for(const obj of [...scene.children]){
+  if(obj!==sun && !(obj instanceof THREE.HemisphereLight))scene.remove(obj);
+ }
+ colliders=[];entities=[];pickups=[];clues=[];door=null;doorOpen=false;
+}
+function setNotice(t){
+ $("notice").textContent=t;noticeTimer=2.8;
+}
+function objective(t){
+ $("objective").textContent=t;$("objective").style.display="block";
+ $("objectiveShort").textContent=t.length>28?t.slice(0,27)+"…":t;
+}
+function hud(){
+ const names=["EL ENTRENAMIENTO","ZONA URBANA","PUNTO DE CONTACTO","SEÑAL PERDIDA","CONTINUARÁ"];
+ $("mission").textContent="MISIÓN 0"+(mission+1)+" — "+names[mission];
+ const total=[3,5,3,20,1][mission];
+ $("progressfill").style.width=(progress/total*100)+"%";
+}
+function spawnBase(){
+ ground(0x59645e);
+ for(let i=0;i<8;i++)building((i%4-1.5)*11,-12-Math.floor(i/4)*17,7,5,7,0x5a6770);
+ for(let i=0;i<3;i++)box(-6+i*6,.08,-3,3,.16,3,0x9a9d91,false);
+}
+function spawnCity(){
+ ground(0x4b5050);
+ for(let i=0;i<12;i++){
+  const x=(i%4-1.5)*10,z=-8-Math.floor(i/4)*13;
+  building(x,z,7,6+(i%3)*2,7,i%2?0x54595b:0x656666);
+ }
+ for(let i=0;i<7;i++)rock(-15+i*5,7);
+}
+function spawnJungle(){
+ ground(0x354a38);
+ for(let i=0;i<25;i++)tree((i%5-2)*9,-5-Math.floor(i/5)*9);
+ for(let i=0;i<9;i++)rock(-13+(i%3)*13,-8-Math.floor(i/3)*10,1.2);
+ building(0,-20,10,4,8,0x77715c);
+ door=box(0,1.5,-15,2.8,3,.25,0x343b35,false);
+}
+function spawnRuins(){
+ ground(0x514d44);
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  const x=Math.cos(a)*10,z=-14+Math.sin(a)*10;
+  box(x,2.5,z,2,5,2,0x777263,true);
+ }
+ building(0,-14,6,6,2,0x44433c);
+ for(let i=0;i<6;i++)rock(-14+i*5,-27,1);
+}
+function resetPlayer(){
+ player.x=0;player.z=8;player.y=0;player.vy=0;yaw=0;pitch=0;
+ camera.position.set(0,1.7,8);camera.rotation.set(0,0,0);
+}
+function loadMission(n){
+ mission=n;progress=0;clearScene();resetPlayer();
+ if(n===0){
+  spawnBase();
+  for(let i=0;i<3;i++)createTarget(-6+i*6,-12);
+  objective("ENTRENAMIENTO: completa los 3 objetivos de práctica.");
+ }
+ if(n===1){
+  spawnCity();
+  for(let i=0;i<5;i++)createEnemy((i%3-1)*5,-10-Math.floor(i/3)*11);
+  for(let i=0;i<3;i++)pickup(-9+i*9,-5-i*5,"energy");
+  objective("ZONA URBANA: mata a las 5 sombras y recoge suministros.");
+ }
+ if(n===2){
+  spawnJungle();
+  clue(-9,-8);clue(8,-15);clue(0,-28);
+  objective("PUNTO DE CONTACTO: encuentra las 3 pistas para abrir la ruina.");
+ }
+ if(n===3){
+  spawnRuins();
+  for(let i=0;i<20;i++)createEnemy(Math.sin(i*2.1)*9,-5-Math.floor(i/4)*5);
+  objective("SEÑAL PERDIDA: mata a las 20 sombras y recupera el documento.");
+ }
+ if(n===4){
+  spawnJungle();
+  objective("CAMPAÑA COMPLETADA: has llegado al final de la operación.");
+ }
+ hud();
+}
+function showScene(title,text,final=false){
+ active=false;document.exitPointerLock?.();
+ $("endTitle").textContent=title;$("endText").textContent=text;
+ $("endCode").style.display=final?"block":"none";
+ $("continue").textContent=final?"VOLVER A JUGAR":"SIGUIENTE MISIÓN";
+ $("end").style.display="flex";
+}
+function advance(){
+ $("end").style.display="none";
+ if(mission<4){
+  loadMission(mission+1);active=true;
+ }else location.reload();
+}
+$("continue").onclick=advance;
+$("start").onclick=()=>{
+ $("intro").style.display="none";
+ $("hud").style.display="flex";$("crosshair").style.display="block";
+ begin();
+};
+function begin(){loadMission(0);active=true;animate();}
+function completeMission(){
+ if(mission===0)showScene("ENTRENAMIENTO COMPLETADO","Esooo amor, has superado las pruebas. La operación comienza ahora.");
+ if(mission===1)showScene("ZONA ASEGURADA","Vamos amor, has explorado la ciudad y completado los objetivos.");
+ if(mission===2)showScene("ENTRADA DESBLOQUEADA","Las tres pistas activaron el mecanismo. La ruina está abierta.");
+ if(mission===3){
+  showScene("DOCUMENTO RECUPERADO","Entre los registros encontraste un papel con un código: 2925.");
+ }
+ if(mission===4)showScene("MISIÓN COMPLETADA","Has completado Operation 1. Gracias por jugar amor. Esto es la demo, proximamente juego completo.",true);
+}
+function use(){
+ if(!active)return;
+ if(mission===2&&!doorOpen){
+  let nearest=null,dist=3.5;
+  clues.forEach(c=>{
+   const d=c.position.distanceTo(camera.position);
+   if(d<dist){dist=d;nearest=c;}
+  });
+  if(nearest){
+   scene.remove(nearest);clues=clues.filter(c=>c!==nearest);
+   progress++;hud();setNotice("PISTA RECUPERADA");
+   if(progress===3){
+    doorOpen=true;
+    if(door){scene.remove(door);door=null;}
+    objective("RUINA ABIERTA: avanza hacia la entrada.");
+    setNotice("MECANISMO ACTIVADO");
+   }
+   return;
+  }
+  if(doorOpen&&Math.hypot(player.x,player.z+20)<9){
+   setNotice("ACCESO A LA RUINA DESBLOQUEADO");
+   return;
+  }
+  setNotice("BUSCA LAS PISTAS DORADAS");
+ }
+}
+function pulse(){
+ if(!active)return;
+ const now=performance.now();
+ if(now-lastPulse<500)return;
+ lastPulse=now;
+ if(energy<=0){setNotice("ENERGÍA AGOTADA: busca suministros");return;}
+ energy--;
+ const radius=mission===0?8:6;
+ let target=null,nearest=radius;
+ for(const e of entities){
+  if(!e.active)continue;
+  const d=Math.hypot(e.x-player.x,e.z-player.z);
+  if(d<nearest){nearest=d;target=e;}
+ }
+ if(target){
+  target.active=false;scene.remove(target.mesh);
+  progress++;hud();setNotice(target.training?"OBJETIVO REGISTRADO":"SOMBRA DESACTIVADA");
+  if(mission===0&&progress>=3)completeMission();
+  if(mission===1&&progress>=5)completeMission();
+  if(mission===3&&progress>=20){
+   const paper=box(0,.12,-31,.9,.15,.6,0xe8ddbd,false);
+   paper.position.y=.3;
+   objective("DOCUMENTO LOCALIZADO: acércate y pulsa E.");
+   exitReady=true;
+  }
+ }else setNotice("PULSO EMITIDO: no hay objetivos cercanos");
+}
+function collect(){
+ for(const p of [...pickups]){
+  if(Math.hypot(player.x-p.mesh.position.x,player.z-p.mesh.position.z)<2.3){
+   if(p.type==="energy")energy=Math.min(12,energy+4);
+   scene.remove(p.mesh);pickups=pickups.filter(x=>x!==p);
+   setNotice("SUMINISTROS RECUPERADOS");
+  }
+ }
+}
+function interact(){
+ if(!active)return;
+ if(mission===2)use();
+ if(mission===3&&exitReady&&Math.hypot(player.x,player.z+31)<4){
+  progress=20;hud();completeMission();
+ }
+}
+function move(){
+ const speed=keys.shift?.16:.105;
+ let dx=0,dz=0;
+ if(keys.w)dz-=1;if(keys.s)dz+=1;if(keys.a)dx-=1;if(keys.d)dx+=1;
+ const len=Math.hypot(dx,dz)||1;dx/=len;dz/=len;
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ const nx=player.x+(dx*c+dz*s)*speed;
+ const nz=player.z+(-dx*s+dz*c)*speed;
+ if(!colliders.some(o=>Math.abs(nx-o.x)<o.rx+.45&&Math.abs(player.z-o.z)<o.rz+.45))player.x=nx;
+ if(!colliders.some(o=>Math.abs(player.x-o.x)<o.rx+.45&&Math.abs(nz-o.z)<o.rz+.45))player.z=nz;
+ if(keys.space&&player.y===0)player.vy=.19;
+ player.vy-=.009;player.y=Math.max(0,player.y+player.vy);
+ if(player.y===0)player.vy=0;
+ camera.position.set(player.x,1.7+player.y,player.z);
+ camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0);
+ collect();
+}
+function animate(){
+ requestAnimationFrame(animate);
+ if(active){
+  move();
+  entities.forEach(e=>{
+   if(!e.active||e.training)return;
+   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz);
+   if(d>2.4){
+    e.x+=dx/d*.012;e.z+=dz/d*.012;
+    e.mesh.position.set(e.x,0,e.z);
+   }
+   e.mesh.position.y=Math.sin(performance.now()*.002+e.phase)*.08;
+  });
+  pickups.forEach(p=>{p.mesh.rotation.y+=.02;p.mesh.position.y=1+Math.sin(performance.now()*.003)*.12;});
+  clues.forEach(c=>{c.rotation.y+=.02;c.position.y=1+Math.sin(performance.now()*.003)*.12;});
+  if(noticeTimer>0){noticeTimer-=.016;if(noticeTimer<=0)$("notice").textContent="";}
+ }
+ renderer.render(scene,camera);
+}
+window.addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();keys[k]=true;
+ if(k===" ") {keys.space=true;e.preventDefault();}
+ if(k==="f")pulse();
+ if(k==="e")interact();
+ if(k==="shift")keys.shift=true;
+});
+window.addEventListener("keyup",e=>{
+ const k=e.key.toLowerCase();keys[k]=false;
+ if(k===" ")keys.space=false;
+ if(k==="shift")keys.shift=false;
+});
+renderer.domElement.addEventListener("click",()=>{
+ if(!active)return;
+ if(matchMedia("(hover:hover)").matches&&!locked)renderer.domElement.requestPointerLock?.();
+});
+document.addEventListener("pointerlockchange",()=>{locked=document.pointerLockElement===renderer.domElement;});
+document.addEventListener("mousemove",e=>{
+ if(!locked||!active)return;
+ yaw-=e.movementX*.002;
+ pitch=Math.max(-1.35,Math.min(1.35,pitch-e.movementY*.002));
+});
+$("pulse").onclick=pulse;$("use").onclick=interact;
+$("jump").onclick=()=>{if(player.y===0)player.vy=.19;};
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;});
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+});
+let touchX=0,touchY=0;
+renderer.domElement.addEventListener("touchstart",e=>{
+ if(e.touches.length===1){touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;}
+},{passive:true});
+renderer.domElement.addEventListener("touchmove",e=>{
+ if(e.touches.length!==1||!active)return;
+ const t=e.touches[0],dx=t.clientX-touchX,dy=t.clientY-touchY;
+ yaw-=dx*.004;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.004));
+ touchX=t.clientX;touchY=t.clientY;
+},{passive:true});
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+})();
+</script>
+</body>
+</html>
+
